@@ -1,4 +1,10 @@
-/* reportes.css — paleta coherente con el sidebar */
+/* reportes.css — paleta coherente con el sidebar + Responsive */
+:root {
+    --rpt-breakpoint-mobile: 576px;
+    --rpt-breakpoint-tablet: 768px;
+    --rpt-breakpoint-desktop: 992px;
+    --rpt-breakpoint-large: 1200px;
+}
 
 .module-container {
     max-width: 1600px;
@@ -12,6 +18,7 @@
     to   { opacity: 1; transform: translateY(0); }
 }
 
+/* ── Cards de estadísticas ── */
 .rpt-stat-card {
     background: #fff;
     border: 1px solid var(--cream-dark);
@@ -20,6 +27,7 @@
     text-align: center;
     box-shadow: 0 1px 4px rgba(0,0,0,.05);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
+    height: 100%;
 }
 
 .rpt-stat-card:hover {
@@ -53,12 +61,14 @@
     letter-spacing: .4px;
 }
 
+/* ── Cards generales ── */
 .rpt-card {
     background: #fff;
     border: 1px solid var(--cream-dark);
     border-radius: 12px;
     padding: 1.25rem;
     box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    overflow-x: auto;
 }
 
 .rpt-card-title {
@@ -66,6 +76,16 @@
     color: var(--graphite);
     margin-bottom: 1rem;
     font-size: .95rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ── Tabs ── */
+#reportes-tabs {
+    flex-wrap: wrap;
+    gap: 0.25rem;
 }
 
 #reportes-tabs .nav-link {
@@ -75,6 +95,7 @@
     font-weight: 500;
     padding: .4rem .9rem;
     transition: all 0.2s ease;
+    white-space: nowrap;
 }
 
 #reportes-tabs .nav-link:hover {
@@ -87,6 +108,7 @@
     color: #fff;
 }
 
+/* ── Badges de ranking ── */
 .badge-rank {
     display: inline-flex;
     align-items: center;
@@ -104,10 +126,33 @@
 .badge-rank.top2 { background: #c0c0c0; color: #555; }
 .badge-rank.top3 { background: #cd7f32; color: #fff; }
 
-/* Estilos para inventario */
+/* ── Tablas ── */
+.rpt-card .table {
+    font-size: 0.875rem;
+    margin-bottom: 0;
+}
+
+.rpt-card .table th {
+    white-space: nowrap;
+    font-weight: 600;
+    background-color: #f8f9fa;
+}
+
+.rpt-card .table td {
+    vertical-align: middle;
+    padding: 0.6rem 0.5rem;
+}
+
+.rpt-card .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ── Estilos para inventario ── */
 #section-inventario .progress {
     background-color: #e9ecef;
     border-radius: 10px;
+    height: 6px !important;
 }
 
 #section-inventario .progress-bar {
@@ -123,6 +168,7 @@
 #section-inventario .p-3.bg-light {
     border: 1px solid var(--cream-dark);
     transition: all 0.2s ease;
+    height: 100%;
 }
 
 #section-inventario .p-3.bg-light:hover {
@@ -130,7 +176,13 @@
     background: #f8f9fa !important;
 }
 
-/* Animación para la barra de progreso */
+/* ── Selector de productos ── */
+#selector-producto-inventario {
+    min-width: 200px;
+    width: 100%;
+}
+
+/* ── Animación de barras de progreso ── */
 @keyframes progressAnim {
     from { width: 0; }
     to { width: 100%; }
@@ -138,4 +190,206 @@
 
 .progress-bar {
     animation: progressAnim 1s ease-out;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────── */
+
+/* Tablets y dispositivos pequeños */
+@media (max-width: 768px) {
+    .module-container {
+        padding: 1rem;
+    }
+
+    .rpt-stat-card {
+        padding: 0.8rem 0.5rem;
+    }
+
+    .rpt-stat-value {
+        font-size: 1.2rem;
+    }
+
+    .rpt-stat-label {
+        font-size: 0.65rem;
+    }
+
+    .rpt-card {
+        padding: 0.75rem;
+    }
+
+    .rpt-card-title {
+        font-size: 0.85rem;
+    }
+
+    #reportes-tabs .nav-link {
+        font-size: 0.75rem;
+        padding: 0.3rem 0.6rem;
+    }
+
+    .rpt-card .table {
+        font-size: 0.75rem;
+    }
+
+    .rpt-card .table td,
+    .rpt-card .table th {
+        padding: 0.4rem 0.3rem;
+        min-width: 60px;
+    }
+
+    /* Ocultar columnas menos importantes en móvil */
+    .rpt-card .table td:nth-child(3),
+    .rpt-card .table th:nth-child(3) {
+        /* Precio Unit. - ocultar en móvil */
+        display: none;
+    }
+
+    /* Selector de productos */
+    #selector-producto-inventario {
+        min-width: 150px;
+    }
+
+    /* Badges en móvil */
+    #section-inventario .badge {
+        font-size: 0.6rem;
+        padding: 0.25rem 0.5rem;
+    }
+
+    /* Cards de estadísticas en móvil */
+    .row.g-3 > .col-6 {
+        padding: 0.5rem;
+    }
+
+    .row.g-3 {
+        margin: -0.5rem;
+    }
+}
+
+/* Móviles muy pequeños */
+@media (max-width: 576px) {
+    .module-container {
+        padding: 0.5rem;
+    }
+
+    .rpt-stat-card {
+        padding: 0.6rem 0.3rem;
+        border-radius: 8px;
+    }
+
+    .rpt-stat-value {
+        font-size: 1rem;
+    }
+
+    .rpt-stat-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 1rem;
+        margin-bottom: 0.4rem;
+    }
+
+    .rpt-card {
+        padding: 0.5rem;
+        border-radius: 8px;
+    }
+
+    .rpt-card-title {
+        font-size: 0.8rem;
+        margin-bottom: 0.5rem;
+    }
+
+    #reportes-tabs .nav-link {
+        font-size: 0.7rem;
+        padding: 0.25rem 0.5rem;
+    }
+
+    .rpt-card .table {
+        font-size: 0.65rem;
+    }
+
+    .rpt-card .table td,
+    .rpt-card .table th {
+        padding: 0.25rem 0.2rem;
+        min-width: 45px;
+    }
+
+    /* Ocultar columnas en móvil muy pequeño */
+    .rpt-card .table td:nth-child(3),
+    .rpt-card .table th:nth-child(3),
+    .rpt-card .table td:nth-child(4),
+    .rpt-card .table th:nth-child(4) {
+        /* Precio Unit. y Subtotal */
+        display: none;
+    }
+
+    /* Títulos de tabs en móvil */
+    #reportes-tabs .nav-link i {
+        margin-right: 0.2rem;
+    }
+
+    #reportes-tabs .nav-link span {
+        display: none;
+    }
+
+    /* Badge de total en móvil */
+    #inv-total-existencias {
+        font-size: 1.5rem !important;
+    }
+
+    /* Botón de actualizar */
+    #btn-refresh-reportes {
+        font-size: 0.7rem;
+        padding: 0.3rem 0.6rem;
+    }
+}
+
+/* Tablets y pantallas medianas */
+@media (min-width: 769px) and (max-width: 992px) {
+    .module-container {
+        padding: 1.25rem;
+    }
+
+    .rpt-stat-value {
+        font-size: 1.3rem;
+    }
+
+    .rpt-card .table {
+        font-size: 0.8rem;
+    }
+
+    .rpt-card .table td,
+    .rpt-card .table th {
+        padding: 0.5rem 0.4rem;
+    }
+}
+
+/* Pantallas grandes */
+@media (min-width: 1200px) {
+    .module-container {
+        padding: 2rem;
+    }
+
+    .rpt-stat-value {
+        font-size: 1.8rem;
+    }
+
+    .rpt-card {
+        padding: 1.5rem;
+    }
+}
+
+/* ── Scroll horizontal suave para tablas ── */
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+}
+
+/* ── Mejora de legibilidad en tablas ── */
+.rpt-card .table-hover tbody tr:hover {
+    background-color: rgba(42, 157, 143, 0.05);
+}
+
+/* ── Badges de métodos de pago ── */
+.badge.bg-success,
+.badge.bg-warning,
+.badge.bg-info {
+    font-weight: 500;
+    letter-spacing: 0.3px;
 }

@@ -457,7 +457,7 @@ async def consultar_stock(
     agencia_id: uuid.UUID | None = None,
     producto_id: uuid.UUID | None = None,
     db: AsyncSession = Depends(get_db),
-) -> list[Stock]:
+) -> list[StockOut]:
     """Stock low-level filtrable (back-compat con frontend)."""
     stmt = select(Stock)
     if agencia_id is not None:
@@ -465,7 +465,10 @@ async def consultar_stock(
     if producto_id is not None:
         stmt = stmt.where(Stock.producto_id == producto_id)
     result = await db.execute(stmt)
-    return list(result.scalars().all())
+    stocks = list(result.scalars().all())
+    
+    # Convertir a StockOut para incluir el id
+    return [StockOut.model_validate(stock) for stock in stocks]
 
 
 @router.get("/movimientos", response_model=list[MovimientoOut])
@@ -515,6 +518,49 @@ async def registrar_movimiento(
     await db.refresh(movimiento)
     return movimiento
 
+# =========================================================================
+# Eliminar stock
+# =========================================================================
+@router.delete("/stock/{stock_id}", status_code=status.HTTP_200_OK)
+async def eliminar_stock(
+    stock_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    Eliminar un registro de stock (cuando el producto deja de producirse).
+    """
+    # Buscar el stock
+    stmt = select(Stock).where(Stock.id == stock_id)
+    result = await db.execute(stmt)
+    stock = result.scalar_one_or_none()
+    
+    if stock is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Stock con ID {stock_id} no encontrado"
+        )
+    
+    # Registrar movimiento de salida por eliminación
+    movimiento = Movimiento(
+        tipo=TipoMovimiento.salida,
+        agencia_id=stock.agencia_id,
+        producto_id=stock.producto_id,
+        cantidad=stock.cantidad,
+        referencia="Eliminación de producto - Dejó de producirse",
+    )
+    db.add(movimiento)
+    
+    # Eliminar el stock
+    await db.delete(stock)
+    await db.commit()
+    
+    return {
+        "message": "Stock eliminado correctamente",
+        "stock_id": str(stock_id),
+        "producto_id": str(stock.producto_id),
+        "agencia_id": str(stock.agencia_id),
+        "cantidad_eliminada": stock.cantidad,
+    }
 
 # --- Catch-all GET /inventory/{product} debe ir AL FINAL ---
 # Si va antes, capturaría /balance, /stock, /movimientos, /loadExcel.

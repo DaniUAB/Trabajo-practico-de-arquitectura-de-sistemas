@@ -237,16 +237,24 @@
                             <th class="text-center">Cantidad</th>
                             <th class="text-end">Precio Unit.</th>
                             <th class="text-end">Subtotal</th>
+                            <th class="text-end">IVA</th> 
+                            <th class="text-end">Total</th>
                             <th class="text-center">Método</th>
+                            <th>Sucursal</th>
+                            <th>Fecha</th>
                         </tr>
                     </thead>
                     <tbody id="inv-ventas-body">
-                        <tr><td colspan="5" class="text-center py-3 text-muted">Selecciona un producto para ver sus ventas</td></tr>
+                        <tr><td colspan="6" class="text-center py-3 text-muted">Selecciona un producto para ver sus ventas</td></tr>
                     </tbody>
                     <tfoot class="table-light fw-bold">
                         <tr>
                             <td colspan="3" class="text-end">TOTAL</td>
+                            <td class="text-end" id="inv-ventas-subtotal">Bs 0.00</td>
+                            <td class="text-end" id="inv-ventas-iva">Bs 0.00</td>
                             <td class="text-end" id="inv-ventas-total">Bs 0.00</td>
+                            <td></td>
+                            <td></td>
                             <td></td>
                         </tr>
                     </tfoot>

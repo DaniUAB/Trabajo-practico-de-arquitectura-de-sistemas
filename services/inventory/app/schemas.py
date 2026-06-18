@@ -9,6 +9,7 @@ from app.models import TipoMovimiento
 
 # ---------- Stock / Balance ----------
 class StockOut(BaseModel):
+    id: uuid.UUID
     agencia_id: uuid.UUID
     producto_id: uuid.UUID
     cantidad: int

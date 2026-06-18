@@ -215,40 +215,68 @@
         }
         
         tbody.innerHTML = datosPagina.map(item => {
-            const producto = productosMapAlmacen.get(item.producto_id);
-            const agencia = agenciasMapAlmacen.get(item.agencia_id);
-            const nombreProducto = producto?.nombre || 'Producto no encontrado';
-            const nombreAgencia = agencia?.nombre || 'Agencia no encontrada';
-            
-            let estadoBadge = '';
-            let estadoColor = '';
-            if (item.cantidad === 0) {
-                estadoBadge = '<span class="badge bg-danger">Agotado</span>';
-                estadoColor = 'table-danger';
-            } else if (item.cantidad <= 5) {
-                estadoBadge = '<span class="badge bg-warning text-dark">Stock Crítico</span>';
-                estadoColor = 'table-warning';
-            } else if (item.cantidad <= 10) {
-                estadoBadge = '<span class="badge bg-info">Stock Bajo</span>';
-                estadoColor = 'table-info';
-            } else {
-                estadoBadge = '<span class="badge bg-success">Normal</span>';
-            }
-            
-            return `
-                <tr class="${estadoColor}">
-                    <td class="fw-bold">${escapeHtmlAlmacen(nombreProducto)}</div>
-                    <td>${escapeHtmlAlmacen(nombreAgencia)}</div>
-                    <td><span class="badge bg-primary fs-6">${item.cantidad} unidades</span></div>
-                    <td>${estadoBadge}</div>
-                    <td>
+        const producto = productosMapAlmacen.get(item.producto_id);
+        const agencia = agenciasMapAlmacen.get(item.agencia_id);
+        const nombreProducto = producto?.nombre || 'Producto no encontrado';
+        const nombreAgencia = agencia?.nombre || 'Agencia no encontrada';
+        
+        // Usar la combinación agencia_id + producto_id como identificador
+        const stockKey = `${item.agencia_id}|${item.producto_id}`;
+        
+        let estadoBadge = '';
+        let estadoColor = '';
+        if (item.cantidad === 0) {
+            estadoBadge = '<span class="badge bg-danger">Agotado</span>';
+            estadoColor = 'table-danger';
+        } else if (item.cantidad <= 5) {
+            estadoBadge = '<span class="badge bg-warning text-dark">Stock Crítico</span>';
+            estadoColor = 'table-warning';
+        } else if (item.cantidad <= 10) {
+            estadoBadge = '<span class="badge bg-info">Stock Bajo</span>';
+            estadoColor = 'table-info';
+        } else {
+            estadoBadge = '<span class="badge bg-success">Normal</span>';
+        }
+        
+        return `
+            <tr class="${estadoColor}">
+                <td class="fw-bold">${escapeHtmlAlmacen(nombreProducto)}</td>
+                <td>${escapeHtmlAlmacen(nombreAgencia)}</td>
+                <td><span class="badge bg-primary fs-6">${item.cantidad} unidades</span></td>
+                <td>${estadoBadge}</td>
+                <td>
+                    <div class="btn-group" role="group">
                         <button class="btn btn-sm btn-outline-primary btn-action" onclick="abrirModalAjusteAlmacen('${item.producto_id}', '${item.agencia_id}', '${escapeHtmlAlmacen(nombreProducto)}', ${item.cantidad})">
                             <i class="bi bi-pencil-square"></i> Ajustar
                         </button>
+                        <button class="btn btn-sm btn-outline-danger btn-action btn-eliminar-stock" 
+                                data-producto-id="${item.producto_id}" 
+                                data-agencia-id="${item.agencia_id}"
+                                data-producto="${escapeHtmlAlmacen(nombreProducto)}" 
+                                data-agencia="${escapeHtmlAlmacen(nombreAgencia)}">
+                            <i class="bi bi-trash"></i>
+                        </button>
                     </div>
-                </div>
-            `;
-        }).join('');
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    // Agregar event listeners a los botones de eliminar
+    document.querySelectorAll('.btn-eliminar-stock').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const productoId = this.dataset.productoId;
+            const agenciaId = this.dataset.agenciaId;
+            const producto = this.dataset.producto;
+            const agencia = this.dataset.agencia;
+            if (productoId && agenciaId) {
+                window.eliminarStockAlmacen(productoId, agenciaId, producto, agencia);
+            } else {
+                console.error('❌ productoId o agenciaId es undefined');
+                window.mostrarNotificacion('Error: No se pudo identificar el stock', 'error');
+            }
+        });
+    });
         
         renderizarPaginacionAlmacen(totalPages);
     }
@@ -755,14 +783,57 @@
         selDestino.innerHTML = opts;
         selOrigen.disabled   = false;
         selDestino.disabled  = false;
+        
+        // ✅ Limpiar y actualizar productos al cambiar la sucursal origen
+        selOrigen.addEventListener('change', () => {
+            actualizarStockInfoTransfer();
+            filtrarProductosTransferencia(selOrigen.value);
+        });
+        
         actualizarStockInfoTransfer();
+    }
+
+    /**
+        * Filtrar productos en el modal de transferencia basado en la sucursal origen
+    */
+    function filtrarProductosTransferencia(agenciaId) {
+        const selProducto = document.getElementById('transfer-producto');
+        if (!selProducto) return;
+        
+        if (!agenciaId) {
+            selProducto.innerHTML = '<option value="">Seleccionar producto...</option>';
+            return;
+        }
+        
+        // Obtener productos con stock en la sucursal seleccionada
+        const productosConStock = stockDataAlmacen.filter(
+            item => item.agencia_id === agenciaId && item.cantidad > 0
+        );
+        
+        if (productosConStock.length === 0) {
+            selProducto.innerHTML = '<option value="">No hay productos con stock en esta sucursal</option>';
+            return;
+        }
+        
+        // Construir opciones con los productos que tienen stock
+        let options = '<option value="">Seleccionar producto...</option>';
+        productosConStock.forEach(item => {
+            const producto = productosMapAlmacen.get(item.producto_id);
+            if (producto) {
+                options += `<option value="${item.producto_id}">${escapeHtmlAlmacen(producto.nombre)} (Stock: ${item.cantidad})</option>`;
+            }
+        });
+        
+        selProducto.innerHTML = options;
     }
 
     function actualizarStockInfoTransfer() {
         const origenId   = document.getElementById('transfer-origen')?.value;
+        const destinoId  = document.getElementById('transfer-destino')?.value;
         const productoId = document.getElementById('transfer-producto')?.value;
         const infoEl     = document.getElementById('transfer-stock-info');
         const stockEl    = document.getElementById('transfer-stock-actual');
+        
         if (!infoEl || !stockEl) return;
 
         if (origenId && productoId) {
@@ -806,7 +877,8 @@
 
         const origenNombre  = document.getElementById('transfer-origen').selectedOptions[0].text;
         const destinoNombre = document.getElementById('transfer-destino').selectedOptions[0].text;
-        const productoNombre = document.getElementById('transfer-producto').selectedOptions[0].text;
+        const productoData = productosMapAlmacen.get(productoId);
+        const productoNombre = productoData?.nombre || 'Producto';
 
         const confirm = await Swal.fire({
             title: '¿Confirmar transferencia?',
@@ -840,7 +912,22 @@
                 }),
             });
 
-            bootstrap.Modal.getInstance(document.getElementById('modalTransferencia'))?.hide();
+            // ✅ Cerrar modal correctamente
+            const modalElement = document.getElementById('modalTransferencia');
+            const modalInstance = bootstrap.Modal.getInstance(modalElement);
+            if (modalInstance) {
+                modalInstance.hide();
+            } else {
+                // Si no hay instancia, cerrar manualmente
+                const modal = new bootstrap.Modal(modalElement);
+                modal.hide();
+            }
+            
+            // ✅ Eliminar el backdrop manualmente (por si acaso)
+            document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            
             window.mostrarNotificacion(`Transferencia completada: ${cantidad} unidades de "${productoNombre}" enviadas a ${escapeHtmlAlmacen(destinoNombre)}`, 'success');
 
             await Promise.all([cargarStockAlmacen(), cargarMovimientosRecientesAlmacen()]);
@@ -926,7 +1013,18 @@
         }
 
         // ── Transferencia ────────────────────────────────────────────────────
+        // ✅ CORREGIDO - Evento sin anidación
         document.getElementById('btn-abrir-transferencia')?.addEventListener('click', () => {
+            // Limpiar estado previo
+            document.getElementById('transfer-company').value = '';
+            document.getElementById('transfer-origen').innerHTML  = '<option value="">Seleccionar...</option>';
+            document.getElementById('transfer-destino').innerHTML = '<option value="">Seleccionar...</option>';
+            document.getElementById('transfer-origen').disabled   = true;
+            document.getElementById('transfer-destino').disabled  = true;
+            document.getElementById('transfer-cantidad').value    = '';
+            document.getElementById('transfer-producto').innerHTML = '<option value="">Seleccionar producto...</option>';
+            document.getElementById('transfer-stock-info')?.classList.add('d-none');
+
             // Poblar productos en el modal
             const selProducto = document.getElementById('transfer-producto');
             if (selProducto) {
@@ -935,14 +1033,6 @@
                         `<option value="${id}">${escapeHtmlAlmacen(p.nombre)}</option>`
                     ).join('');
             }
-            // Limpiar estado previo
-            document.getElementById('transfer-company').value = '';
-            document.getElementById('transfer-origen').innerHTML  = '<option value="">Seleccionar...</option>';
-            document.getElementById('transfer-destino').innerHTML = '<option value="">Seleccionar...</option>';
-            document.getElementById('transfer-origen').disabled   = true;
-            document.getElementById('transfer-destino').disabled  = true;
-            document.getElementById('transfer-cantidad').value    = '';
-            document.getElementById('transfer-stock-info')?.classList.add('d-none');
 
             modalTransferencia = new bootstrap.Modal(document.getElementById('modalTransferencia'));
             modalTransferencia.show();
@@ -958,6 +1048,95 @@
         document.getElementById('btn-confirmar-transferencia')?.addEventListener('click', ejecutarTransferencia);
     }
     
+    /**
+     * Eliminar un registro de stock (cuando el producto deja de producirse)
+     */
+    window.eliminarStockAlmacen = async function(productoId, agenciaId, productoNombre, agenciaNombre) {
+        // Confirmar antes de eliminar
+        const result = await Swal.fire({
+            title: '¿Eliminar stock?',
+            html: `
+                <p>¿Estás seguro de eliminar el stock de <strong>${escapeHtmlAlmacen(productoNombre)}</strong> en <strong>${escapeHtmlAlmacen(agenciaNombre)}</strong>?</p>
+                <p class="text-danger">⚠️ Esta acción es irreversible. El producto dejará de estar disponible en esta sucursal.</p>
+            `,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#dc3545'
+        });
+        
+        if (!result.isConfirmed) return;
+        
+        try {
+            // Mostrar loading
+            Swal.fire({
+                title: 'Eliminando stock...',
+                text: 'Por favor espera',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            // Obtener el item de stock para saber la cantidad
+            const stockItem = stockDataAlmacen.find(
+                s => s.producto_id === productoId && s.agencia_id === agenciaId
+            );
+            
+            if (!stockItem) {
+                throw new Error('No se encontró el item de stock');
+            }
+            
+            // Si la cantidad es 0, solo eliminar el registro sin movimiento
+            if (stockItem.cantidad === 0) {
+                // Intentar eliminar directamente si el endpoint DELETE existe
+                try {
+                    await window.api(`/inventory/stock/${stockItem.id}`, {
+                        method: 'DELETE'
+                    });
+                } catch (deleteError) {
+                    // Si no existe el endpoint DELETE, solo recargar (ya está en 0)
+                    console.log('ℹ️ Stock ya está en 0, solo se recarga la vista');
+                }
+            } else {
+                // Crear un movimiento de salida para dejar el stock en 0
+                await window.api('/inventory/movimientos', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        tipo: 'salida',
+                        agencia_id: agenciaId,
+                        producto_id: productoId,
+                        cantidad: stockItem.cantidad,
+                        referencia: 'Eliminación de producto - Dejó de producirse'
+                    })
+                });
+            }
+            
+            Swal.fire({
+                title: '✅ Stock eliminado',
+                text: `El stock de "${productoNombre}" ha sido eliminado correctamente`,
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            
+            // Recargar datos
+            await Promise.all([
+                cargarStockAlmacen(),
+                cargarMovimientosRecientesAlmacen()
+            ]);
+            
+        } catch (error) {
+            console.error('Error eliminando stock:', error);
+            Swal.fire({
+                title: '❌ Error',
+                text: `No se pudo eliminar el stock: ${error.message}`,
+                icon: 'error'
+            });
+        }
+    };
+
     /**
      * Escapar HTML para evitar XSS
      */

@@ -106,7 +106,15 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="3" class="text-end fw-bold" style="font-size:0.85rem;color:rgba(255,255,255,0.5)">Total a pagar:</td>
+                                <td colspan="3" class="text-end fw-bold" style="font-size:0.85rem;color:rgba(255,255,255,0.5)">Subtotal:</td>
+                                <td colspan="2" id="subtotal-venta" style="font-size:0.85rem;color:#fff">Bs 0.00</td>
+                            </tr>
+                            <tr>
+                                <td colspan="3" class="text-end fw-bold" style="font-size:0.85rem;color:rgba(255,255,255,0.5)">IVA (13%):</td>
+                                <td colspan="2" id="iva-venta" style="font-size:0.85rem;color:#fff">Bs 0.00</td>
+                            </tr>
+                            <tr>
+                                <td colspan="3" class="text-end fw-bold" style="font-size:1rem;color:rgba(255,255,255,0.7)">Total a pagar:</td>
                                 <td colspan="2" class="fw-bold" style="font-size:1.15rem;color:var(--amber)" id="total-venta">Bs 0.00</td>
                             </tr>
                         </tfoot>
@@ -123,9 +131,8 @@
                         </select>
                     </div>
                     <div class="col-6">
-                        <label class="form-label-sm">Monto recibido</label>
-                        <input type="number" id="monto-recibido" class="form-control" placeholder="0.00" step="0.01">
-                        <small id="cambio-text" style="font-size:0.78rem"></small>
+                        <label class="form-label-sm">Total a pagar</label>
+                        <input type="number" id="monto-recibido" class="form-control" placeholder="0.00" step="0.01" readonly style="background-color: #f0f0f0; cursor: not-allowed;">
                     </div>
                 </div>
 
@@ -161,8 +168,16 @@
                 </div>
                 <div style="background:var(--cream);border-radius:var(--radius-sm);padding:1rem;display:flex;flex-direction:column;gap:0.7rem">
                     <div class="d-flex justify-content-between align-items-center">
-                        <span style="font-size:0.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Total</span>
-                        <span id="confirm-total" class="fw-bold" style="font-size:1.4rem;color:var(--brown)"></span>
+                        <span style="font-size:0.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Subtotal</span>
+                        <span id="confirm-subtotal" class="fw-bold" style="font-size:1.2rem;color:var(--brown)"></span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span style="font-size:0.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px">IVA (13%)</span>
+                        <span id="confirm-iva" class="fw-bold" style="font-size:1.1rem;color:var(--brown)"></span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center" style="border-top:2px solid var(--brown);padding-top:0.7rem">
+                        <span style="font-size:0.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Total a pagar</span>
+                        <span id="confirm-total" class="fw-bold" style="font-size:1.6rem;color:var(--brown)"></span>
                     </div>
                     <div class="d-flex justify-content-between">
                         <span style="font-size:0.82rem;color:var(--muted)">Método de pago</span>

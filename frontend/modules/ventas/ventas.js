@@ -134,12 +134,20 @@
             return stockVentas[key] || 0;
         };
         
-        const productosFiltrados = currentSearchTerm
+        let productosFiltrados = currentSearchTerm
             ? productosVentas.filter(p => p.nombre && p.nombre.toLowerCase().includes(currentSearchTerm))
             : productosVentas;
         
+        // FILTRAR: Solo mostrar productos con stock > 0 en la sucursal seleccionada
+        if (agenciaId) {
+            productosFiltrados = productosFiltrados.filter(p => {
+                const stock = getStockForAgencia(p.id);
+                return stock > 0;
+            });
+        }
+        
         if (productosFiltrados.length === 0) {
-            container.innerHTML = '<div class="text-center py-4 text-muted">No hay productos disponibles</div>';
+            container.innerHTML = '<div class="text-center py-4 text-muted">No hay productos con stock disponible en esta sucursal</div>';
             return;
         }
         
@@ -155,10 +163,9 @@
                     const stockReal = getStockForAgencia(p.id);
                     const stockClass = stockReal <= 5 ? 'bajo' : '';
                     const stockText = stockReal <= 0 ? '❌ Agotado' : stockReal <= 5 ? `⚠️ Stock: ${stockReal}` : `📦 Stock: ${stockReal}`;
-                    const disabled = stockReal <= 0 ? 'disabled' : '';
                     
                     return `
-                        <div class="producto-card" data-id="${p.id}" data-nombre="${escapeHtmlVentas(p.nombre)}" data-precio="${precio}" data-stock="${stockReal}" ${disabled}>
+                        <div class="producto-card" data-id="${p.id}" data-nombre="${escapeHtmlVentas(p.nombre)}" data-precio="${precio}" data-stock="${stockReal}">
                             <div class="producto-nombre">${escapeHtmlVentas(p.nombre)}</div>
                             <div class="producto-precio">Bs ${precio.toFixed(2)}</div>
                             <div class="producto-stock ${stockClass}">${stockText}</div>
@@ -169,15 +176,13 @@
         `;
         
         document.querySelectorAll('.producto-card').forEach(card => {
-            if (!card.hasAttribute('disabled')) {
-                card.addEventListener('click', () => {
-                    const id = card.dataset.id;
-                    const nombre = card.dataset.nombre;
-                    const precio = parseFloat(card.dataset.precio);
-                    const stockDisponible = parseInt(card.dataset.stock);
-                    agregarAlCarrito(id, nombre, precio, stockDisponible);
-                });
-            }
+            card.addEventListener('click', () => {
+                const id = card.dataset.id;
+                const nombre = card.dataset.nombre;
+                const precio = parseFloat(card.dataset.precio);
+                const stockDisponible = parseInt(card.dataset.stock);
+                agregarAlCarrito(id, nombre, precio, stockDisponible);
+            });
         });
     }
     
@@ -218,13 +223,13 @@
         window.mostrarNotificacion(`✅ "${nombre}" agregado al carrito (Stock: ${stockDisponible})`, 'success');
     }
     
-    /**
-     * Actualizar carrito en UI
-     */
     function actualizarCarrito() {
         const tbody = document.getElementById('carrito-body');
         const totalItems = document.getElementById('total-items');
         const totalVenta = document.getElementById('total-venta');
+        const subtotalVenta = document.getElementById('subtotal-venta');
+        const ivaVenta = document.getElementById('iva-venta');
+        const montoRecibido = document.getElementById('monto-recibido');
         
         if (!tbody) return;
         
@@ -232,6 +237,9 @@
             tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4" style="color:rgba(255,255,255,0.4)">No hay productos en el carrito</td></tr>';
             if (totalItems) totalItems.textContent = '0 items';
             if (totalVenta) totalVenta.textContent = 'Bs 0.00';
+            if (subtotalVenta) subtotalVenta.textContent = 'Bs 0.00';
+            if (ivaVenta) ivaVenta.textContent = 'Bs 0.00';
+            if (montoRecibido) montoRecibido.value = '';
             return;
         }
         
@@ -264,8 +272,21 @@
             `;
         }).join('');
         
+        // Calcular IVA (13%)
+        const IVA_RATE = 0.13;
+        const iva = total * IVA_RATE;
+        const totalConIva = total + iva;
+        
         if (totalItems) totalItems.textContent = `${itemCount} items`;
-        if (totalVenta) totalVenta.textContent = `Bs ${total.toFixed(2)}`;
+        if (subtotalVenta) subtotalVenta.textContent = `Bs ${total.toFixed(2)}`;
+        if (ivaVenta) ivaVenta.textContent = `Bs ${iva.toFixed(2)}`;
+        if (totalVenta) totalVenta.textContent = `Bs ${totalConIva.toFixed(2)}`;
+        
+        // ✅ Poner el total con IVA automáticamente en el campo "Monto recibido"
+        if (montoRecibido) {
+            montoRecibido.value = totalConIva.toFixed(2);
+        }
+        
         calcularCambio();
     }
     
@@ -307,12 +328,12 @@
         }
     };
     
-    /**
-     * Calcular cambio
-     */
     function calcularCambio() {
         const montoRecibido = parseFloat(document.getElementById('monto-recibido')?.value) || 0;
-        const total = carritoVentas.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
+        const subtotal = carritoVentas.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
+        const IVA_RATE = 0.13;
+        const iva = subtotal * IVA_RATE;
+        const total = subtotal + iva;
         const cambio = montoRecibido - total;
         const cambioText = document.getElementById('cambio-text');
         
@@ -360,7 +381,12 @@
         const clienteNombre = document.getElementById('cliente-nombre').value.trim();
         const clienteDocumento = document.getElementById('cliente-documento').value.trim();
         const montoRecibido = parseFloat(document.getElementById('monto-recibido')?.value) || 0;
-        const total = carritoVentas.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
+        const subtotal = carritoVentas.reduce((sum, i) => sum + (i.cantidad * i.precio_unitario), 0);
+        
+        // Calcular IVA (13%)
+        const IVA_RATE = 0.13;
+        const iva = subtotal * IVA_RATE;
+        const total = subtotal + iva;
         
         if (!agenciaId) {
             window.mostrarNotificacion('Seleccione una sucursal', 'warning');
@@ -373,15 +399,19 @@
         }
         
         if (metodoPago === 'efectivo' && montoRecibido < total) {
-            window.mostrarNotificacion(`Monto insuficiente. Total: Bs ${total.toFixed(2)}`, 'error');
+            window.mostrarNotificacion(`Monto insuficiente. Total con IVA: Bs ${total.toFixed(2)}`, 'error');
             return;
         }
         
         const metodoTexto = metodoPago === 'efectivo' ? '💵 Efectivo' : '🏦 Transferencia / QR';
+        const confirmSubtotal = document.getElementById('confirm-subtotal');
+        const confirmIva = document.getElementById('confirm-iva');
         const confirmTotal = document.getElementById('confirm-total');
         const confirmMetodo = document.getElementById('confirm-metodo');
         const confirmCliente = document.getElementById('confirm-cliente');
         
+        if (confirmSubtotal) confirmSubtotal.textContent = `Bs ${subtotal.toFixed(2)}`;
+        if (confirmIva) confirmIva.textContent = `Bs ${iva.toFixed(2)}`;
         if (confirmTotal) confirmTotal.textContent = `Bs ${total.toFixed(2)}`;
         if (confirmMetodo) confirmMetodo.textContent = metodoTexto;
         if (confirmCliente) confirmCliente.textContent = clienteNombre || 'Consumidor Final';

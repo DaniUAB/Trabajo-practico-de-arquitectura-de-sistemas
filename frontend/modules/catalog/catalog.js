@@ -711,21 +711,20 @@ let idEditando = null;
             descripcion: descripcion,
             precio_base: precio
         };
-        // El código se envía solo si el usuario editó uno existente.
-        // Al crear, el backend lo genera correlativo según categoría.
+        
         if (idEditando && codigo) {
             payload.codigo = codigo;
         }
 
         try {
             if (idEditando) {
-                await api(`/products/${idEditando}`, {
+                await window.api(`/products/${idEditando}`, {
                     method: 'PUT',
                     body: JSON.stringify(payload)
                 });
                 window.mostrarNotificacion('Producto actualizado correctamente', 'success');
             } else {
-                await api('/products', {
+                await window.api('/products', {
                     method: 'POST',
                     body: JSON.stringify(payload)
                 });

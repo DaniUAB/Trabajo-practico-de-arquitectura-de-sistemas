@@ -80,7 +80,6 @@
             // Construir branchMap combinando companies y agencias
             branchMap.clear();
             
-            // Primero, agregar de companies
             for (const c of companies) {
                 for (const b of (c.branches || [])) {
                     branchMap.set(b.id, {
@@ -92,7 +91,6 @@
                 }
             }
             
-            // Luego, agregar/actualizar con agencias de inventario
             for (const a of agencias) {
                 if (!branchMap.has(a.id)) {
                     let companyNombre = "Sin supermercado";
@@ -123,7 +121,6 @@
             productos = [];
         }
 
-        // Calcular stats por producto para el top de productos
         productoStats.clear();
         for (const v of ventas) {
             for (const item of (v.items || [])) {
@@ -154,14 +151,12 @@
                 return null;
             }
             
-            // Filtrar por producto
             const stockProducto = stockData.filter(item => item.producto_id === productoId);
             
             if (stockProducto.length === 0) {
                 return null;
             }
             
-            // Mapear a nuestro formato
             const existenciasMap = new Map();
             
             for (const item of stockProducto) {
@@ -215,7 +210,6 @@
                 });
                 selector.innerHTML = options;
                 
-                // Buscar "Leche Entera PIL 1L"
                 const lechePil = productosInventario.find(p => {
                     const nombre = (p.nombre || p.name || "").toLowerCase();
                     return nombre.includes("leche entera pil") || 
@@ -251,8 +245,21 @@
         }
     }
 
+    // ── FUNCIÓN PARA NORMALIZAR MÉTODO DE PAGO ──
+    function normalizarMetodoPago(metodo) {
+        if (!metodo) return "No especificado";
+        const m = metodo.toLowerCase();
+        if (m === "efectivo") return "Efectivo";
+        if (m === "qr_transferencia" || m === "transferencia" || m === "qr") return "QR/Transferencia";
+        if (m === "tarjeta") return "Tarjeta";
+        return metodo;
+    }
+
+    // ── RENDERIZAR PRODUCTO SELECCIONADO ──
     async function renderInventarioProducto(productoId) {
         try {
+            console.log("🔍 Renderizando producto:", productoId);
+            
             const producto = productosInventario.find(p => p.id === productoId);
             if (!producto) {
                 limpiarVistaInventario("Producto no encontrado");
@@ -260,56 +267,136 @@
             }
 
             const nombreProducto = producto.nombre || producto.name || "Producto";
-            let existenciasFinal = [];
+            console.log("📦 Producto seleccionado:", nombreProducto);
 
-            // 🔥 Obtener stock REAL
+            // Obtener stock REAL
             const stockReal = await obtenerStockReal(productoId);
+            let existenciasFinal = [];
             
             if (stockReal && stockReal.length > 0 && stockReal.some(e => e.cantidad > 0)) {
-                // ✅ Usar stock real
                 existenciasFinal = stockReal;
                 console.log(`📦 Stock real para "${nombreProducto}":`, existenciasFinal);
             } else {
-                // ❌ No hay stock real
                 console.warn(`⚠️ No hay stock real para "${nombreProducto}"`);
                 limpiarVistaInventario(`No hay stock registrado para "${nombreProducto}"`);
                 return;
             }
 
-            // Obtener ventas del día del producto
-            const hoy = new Date().toISOString().split('T')[0];
-            const ventasHoy = ventas.filter(v => {
+            // ── VENTAS DEL MES ──
+            const ahora = new Date();
+            const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+            const finMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0);
+            
+            const inicioMesStr = inicioMes.toISOString().split('T')[0];
+            const finMesStr = finMes.toISOString().split('T')[0];
+            
+            console.log(`📅 Ventas del mes: ${inicioMesStr} al ${finMesStr}`);
+
+            // Filtrar ventas del mes
+            const ventasDelMes = ventas.filter(v => {
                 const fechaVenta = new Date(v.fecha).toISOString().split('T')[0];
-                return fechaVenta === hoy;
+                return fechaVenta >= inicioMesStr && fechaVenta <= finMesStr;
             });
 
+            console.log(`📊 Ventas en el mes: ${ventasDelMes.length}`);
+
+            // Filtrar transacciones del producto
             const transacciones = [];
-            for (const v of ventasHoy) {
-                for (const item of (v.items || [])) {
+            for (const v of ventasDelMes) {
+                if (!v.items || v.items.length === 0) continue;
+                
+                // Calcular proporción del IVA para este producto
+                const totalVenta = parseFloat(v.total || 0);
+                const subtotalVenta = parseFloat(v.subtotal || 0);
+                const ivaVenta = totalVenta - subtotalVenta;
+                
+                for (const item of v.items) {
                     const pid = item.producto_id || item.productId;
                     if (pid === productoId) {
+                        const branchId = v.agencia_id || v.branchId || v.sucursal_id;
+                        const branch = branchMap.get(branchId);
+                        
+                        const metodoOriginal = v.metodo_pago || "No especificado";
+                        const metodoNormalizado = normalizarMetodoPago(metodoOriginal);
+                        
+                        // Calcular subtotal del item
+                        const subtotalItem = parseFloat(item.subtotal || 0);
+                        // Proporcionalmente, calcular el IVA del item
+                        const ivaItem = subtotalVenta > 0 ? (subtotalItem / subtotalVenta) * ivaVenta : 0;
+                        const totalItem = subtotalItem + ivaItem;
+                        
+                        // Formatear fecha para mostrar
+                        const fechaVenta = new Date(v.fecha);
+                        const fechaStr = fechaVenta.toLocaleDateString('es-ES', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric'
+                        });
+                        
+                        console.log(`✅ Venta: ${item.cantidad} x ${item.precio_unitario} = ${subtotalItem} (IVA: ${ivaItem.toFixed(2)})`);
+                        
                         transacciones.push({
                             producto: item.producto_nombre || item.nombre || nombreProducto,
                             cantidad: parseInt(item.cantidad || 0, 10),
                             precio: parseFloat(item.precio_unitario || item.precio || 0),
-                            subtotal: parseFloat(item.subtotal || 0),
-                            metodo: v.metodo_pago || "No especificado"
+                            subtotal: subtotalItem,
+                            iva: ivaItem,
+                            total: totalItem,
+                            metodo: metodoNormalizado,
+                            sucursal: branch?.nombre || "Sin sucursal",
+                            fecha: fechaStr
                         });
                     }
                 }
             }
 
-            const ventasDia = {
-                fecha: hoy,
-                total: transacciones.reduce((sum, t) => sum + t.subtotal, 0),
-                transacciones: transacciones
+            console.log(`📋 Transacciones encontradas: ${transacciones.length}`);
+
+            // Calcular totales
+            const totalTransacciones = transacciones.length;
+            const totalSubtotal = transacciones.reduce((sum, t) => sum + t.subtotal, 0);
+            const totalIVA = transacciones.reduce((sum, t) => sum + t.iva, 0);
+            const totalIngresos = transacciones.reduce((sum, t) => sum + t.total, 0);
+            
+            const efectivoTotal = transacciones
+                .filter(t => t.metodo === "Efectivo")
+                .reduce((sum, t) => sum + t.total, 0);
+            
+            const qrTotal = transacciones
+                .filter(t => t.metodo === "QR/Transferencia")
+                .reduce((sum, t) => sum + t.total, 0);
+
+            const tarjetaTotal = transacciones
+                .filter(t => t.metodo === "Tarjeta")
+                .reduce((sum, t) => sum + t.total, 0);
+
+            const datosVentas = {
+                fecha: `${inicioMesStr} al ${finMesStr}`,
+                subtotal: totalSubtotal,
+                iva: totalIVA,
+                total: totalIngresos,
+                transacciones: transacciones,
+                efectivoTotal: efectivoTotal,
+                qrTotal: qrTotal,
+                tarjetaTotal: tarjetaTotal,
+                totalTransacciones: totalTransacciones
             };
 
-            renderInventarioConDatos(nombreProducto, existenciasFinal, ventasDia);
+            console.log("📊 Resumen ventas del mes:", {
+                subtotal: totalSubtotal,
+                iva: totalIVA,
+                total: totalIngresos,
+                efectivo: efectivoTotal,
+                qr: qrTotal,
+                tarjeta: tarjetaTotal,
+                transacciones: totalTransacciones
+            });
+
+            renderInventarioConDatos(nombreProducto, existenciasFinal, datosVentas);
 
         } catch (error) {
             console.error("❌ Error:", error);
-            limpiarVistaInventario("Error: " + (error?.message || "desconocido"));
+            limpiarVistaInventario("Error al cargar datos del producto");
         }
     }
 
@@ -320,7 +407,7 @@
         document.getElementById("inv-existencias-body").innerHTML = 
             `<div class="text-center py-3 text-muted">${mensaje}</div>`;
         document.getElementById("inv-ventas-body").innerHTML = 
-            `<tr><td colspan="5" class="text-center py-3 text-muted">${mensaje}</td></tr>`;
+            `<tr><td colspan="9" class="text-center py-3 text-muted">${mensaje}</td></tr>`;
         document.getElementById("inv-total-ingresos").textContent = "Bs 0.00";
         document.getElementById("inv-efectivo-total").textContent = "Bs 0.00";
         document.getElementById("inv-tarjeta-total").textContent = "Bs 0.00";
@@ -328,13 +415,14 @@
         document.getElementById("inv-ventas-total").textContent = "Bs 0.00";
     }
 
-    function renderInventarioConDatos(nombreProducto, existencias, ventasDia) {
+    function renderInventarioConDatos(nombreProducto, existencias, datosVentas) {
         const totalExistencias = existencias.reduce((sum, item) => sum + item.cantidad, 0);
 
         document.getElementById("inv-producto-nombre").textContent = nombreProducto;
         document.getElementById("inv-total-existencias").textContent = totalExistencias;
         document.getElementById("inv-total-foot").textContent = totalExistencias;
 
+        // ── Existencias por Sucursal ──
         const existenciasBody = document.getElementById("inv-existencias-body");
         if (existenciasBody) {
             const agrupado = {};
@@ -374,51 +462,80 @@
             existenciasBody.innerHTML = html;
         }
 
-        document.getElementById("inv-fecha-venta").textContent = ventasDia.fecha;
+        // ── Ventas del Mes ──
+        document.getElementById("inv-fecha-venta").textContent = datosVentas.fecha;
 
-        const efectivoTotal = ventasDia.transacciones
-            .filter(t => t.metodo && t.metodo.toLowerCase().includes("efectivo"))
-            .reduce((sum, t) => sum + t.subtotal, 0);
-        
-        const tarjetaTotal = ventasDia.transacciones
-            .filter(t => t.metodo && (t.metodo.toLowerCase().includes("tarjeta") || t.metodo.toLowerCase().includes("transfer") || t.metodo.toLowerCase().includes("qr")))
-            .reduce((sum, t) => sum + t.subtotal, 0);
+        document.getElementById("inv-total-ingresos").textContent = `Bs ${datosVentas.total.toFixed(2)}`;
+        document.getElementById("inv-efectivo-total").textContent = `Bs ${datosVentas.efectivoTotal.toFixed(2)}`;
+        document.getElementById("inv-tarjeta-total").textContent = `Bs ${(datosVentas.qrTotal + datosVentas.tarjetaTotal).toFixed(2)}`;
+        document.getElementById("inv-total-transacciones").textContent = datosVentas.totalTransacciones;
 
-        document.getElementById("inv-total-ingresos").textContent = `Bs ${ventasDia.total.toFixed(2)}`;
-        document.getElementById("inv-efectivo-total").textContent = `Bs ${efectivoTotal.toFixed(2)}`;
-        document.getElementById("inv-tarjeta-total").textContent = `Bs ${tarjetaTotal.toFixed(2)}`;
-        document.getElementById("inv-total-transacciones").textContent = ventasDia.transacciones.length;
-        document.getElementById("inv-ventas-total").textContent = `Bs ${ventasDia.total.toFixed(2)}`;
+        // ── Footer de la tabla ──
+        document.getElementById("inv-ventas-subtotal").textContent = `Bs ${datosVentas.subtotal.toFixed(2)}`;
+        document.getElementById("inv-ventas-iva").textContent = `Bs ${datosVentas.iva.toFixed(2)}`;
+        document.getElementById("inv-ventas-total").textContent = `Bs ${datosVentas.total.toFixed(2)}`;
 
+        // ── Tabla de Ventas con Subtotal, IVA, Total ──
         const ventasBody = document.getElementById("inv-ventas-body");
         if (ventasBody) {
-            const efectivo = ventasDia.transacciones.filter(t => t.metodo && t.metodo.toLowerCase().includes("efectivo"));
-            const tarjeta = ventasDia.transacciones.filter(t => t.metodo && (t.metodo.toLowerCase().includes("tarjeta") || t.metodo.toLowerCase().includes("transfer") || t.metodo.toLowerCase().includes("qr")));
+            if (datosVentas.transacciones.length === 0) {
+                ventasBody.innerHTML = `<tr><td colspan="9" class="text-center py-3 text-muted">Sin ventas registradas en el mes</td></tr>`;
+                return;
+            }
+
+            const efectivo = datosVentas.transacciones.filter(t => t.metodo === "Efectivo");
+            const qr = datosVentas.transacciones.filter(t => t.metodo === "QR/Transferencia");
+            const tarjeta = datosVentas.transacciones.filter(t => t.metodo === "Tarjeta");
 
             let html = '';
             
             if (efectivo.length > 0) {
-                html += `<tr><td colspan="5" class="fw-bold text-success bg-light">💵 Ventas Efectivo</td></tr>`;
+                html += `<tr><td colspan="9" class="fw-bold text-success bg-light">💵 Ventas Efectivo (${efectivo.length})</td></tr>`;
                 efectivo.forEach(t => {
                     html += `<tr>
                         <td>${esc(t.producto)}</td>
                         <td class="text-center">${t.cantidad}</td>
-                        <td class="text-end">Bs ${t.precio.toFixed(2)}</td>
-                        <td class="text-end fw-semibold">Bs ${t.subtotal.toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.precio).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.subtotal).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.iva).toFixed(2)}</td>
+                        <td class="text-end fw-semibold">Bs ${Number(t.total).toFixed(2)}</td>
                         <td class="text-center"><span class="badge bg-success">Efectivo</span></td>
+                        <td><small>${esc(t.sucursal)}</small></td>
+                        <td><small>${t.fecha}</small></td>
+                    </tr>`;
+                });
+            }
+
+            if (qr.length > 0) {
+                html += `<tr><td colspan="9" class="fw-bold text-info bg-light">📱 QR/Transferencia (${qr.length})</td></tr>`;
+                qr.forEach(t => {
+                    html += `<tr>
+                        <td>${esc(t.producto)}</td>
+                        <td class="text-center">${t.cantidad}</td>
+                        <td class="text-end">Bs ${Number(t.precio).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.subtotal).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.iva).toFixed(2)}</td>
+                        <td class="text-end fw-semibold">Bs ${Number(t.total).toFixed(2)}</td>
+                        <td class="text-center"><span class="badge bg-info text-dark">QR/Transferencia</span></td>
+                        <td><small>${esc(t.sucursal)}</small></td>
+                        <td><small>${t.fecha}</small></td>
                     </tr>`;
                 });
             }
 
             if (tarjeta.length > 0) {
-                html += `<tr><td colspan="5" class="fw-bold text-warning bg-light">💳 Ventas Tarjeta</td></tr>`;
+                html += `<tr><td colspan="9" class="fw-bold text-warning bg-light">💳 Ventas Tarjeta (${tarjeta.length})</td></tr>`;
                 tarjeta.forEach(t => {
                     html += `<tr>
                         <td>${esc(t.producto)}</td>
                         <td class="text-center">${t.cantidad}</td>
-                        <td class="text-end">Bs ${t.precio.toFixed(2)}</td>
-                        <td class="text-end fw-semibold">Bs ${t.subtotal.toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.precio).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.subtotal).toFixed(2)}</td>
+                        <td class="text-end">Bs ${Number(t.iva).toFixed(2)}</td>
+                        <td class="text-end fw-semibold">Bs ${Number(t.total).toFixed(2)}</td>
                         <td class="text-center"><span class="badge bg-warning text-dark">Tarjeta</span></td>
+                        <td><small>${esc(t.sucursal)}</small></td>
+                        <td><small>${t.fecha}</small></td>
                     </tr>`;
                 });
             }
